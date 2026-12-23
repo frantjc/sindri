@@ -7,12 +7,12 @@ import (
 	"net/url"
 	"sync"
 
-	"github.com/frantjc/sindri/internal/dagger"
+	"dagger.io/dagger/core"
 	"github.com/opencontainers/go-digest"
 )
 
 type Backend interface {
-	Store(context.Context, *dagger.Container, *dagger.Client, string, string) (digest.Digest, error)
+	Store(context.Context, *core.Container, *core.Query, string, string) (digest.Digest, error)
 	Manifest(context.Context, string, digest.Digest) (http.Handler, error)
 	Blob(context.Context, string, digest.Digest) (http.Handler, error)
 	Close() error

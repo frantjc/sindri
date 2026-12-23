@@ -1,0 +1,21 @@
+"""
+A Sindri module that builds Wolfi-based containers with the given packages.
+
+The name parameter should be formatted as a slash-separated list of package
+names to install, and the reference parameter is ignored.
+
+For example, `docker pull localhost:5000/curl/jq/git` will build a Wolfi
+container with curl, jq, and git packages installed.
+
+All valid Wolfi package names are supported. Invalid package names cause
+build failures during container creation.
+"""
+type Sindri {
+  """
+  Builds a Wolfi container with the slash-separated packages in name
+  installed. The reference is ignored.
+  """
+  image(name: String!, reference: String!): Container! {
+    wolfi.container(packages: name.split("/").sort)
+  }
+}

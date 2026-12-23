@@ -1,0 +1,48 @@
+"""
+A Sindri module that `docker build`s a directory of a given repository.
+
+The name parameter should be formatted "<host>/<owner>/<repo>[/<path>]", and
+the reference parameter specifies the Git reference to use, with "latest"
+defaulting to HEAD.
+
+For example, `docker pull localhost:5000/github.com/frantjc/sindri/testdata/git/std:main`
+will build the Dockerfile in the testdata/git/std subdirectory of the main
+branch of this repository.
+
+A .sindri.json, .sindri.yaml or .sindri.yml in the directory may set
+`dockerfile` to build a Dockerfile other than the default.
+"""
+type Sindri {
+  """
+  Builds the Dockerfile in the directory of the repository that name points
+  to at the reference.
+  """
+  image(name: String!, reference: String!): Container! {
+    let parts = name.split("/")
+    if (parts.length < 3) {
+      raise "invalid name, must be of the format: <host>/<owner>/<repo>[/<path>], e.g. github.com/frantjc/sindri/testdata/git/std"
+    }
+
+    let repo = git("https://" + parts.takeFirst(3).join("/"))
+    let ref = if (reference == "latest") repo.head else repo.ref(reference)
+
+    let dir = ref.tree
+    if (parts.length > 3) {
+      dir = dir.directory(parts.dropFirst(3).join("/"))
+    }
+
+    let config = dir.glob(".sindri*").find { entry =>
+      entry.hasSuffix(".json") or entry.hasSuffix(".yaml") or entry.hasSuffix(".yml")
+    }
+    if (config != null) {
+      # JSON is YAML, so one decoder reads every format.
+      let cfg = YAML.decode(dir.file(config).contents) :: {{dockerfile: String}}!
+      let dockerfile = cfg.dockerfile ?? ""
+      if (dockerfile != "") {
+        return dir.dockerBuild(dockerfile: dockerfile)
+      }
+    }
+
+    dir.dockerBuild
+  }
+}

@@ -1,0 +1,424 @@
+let gid: String! = "1001"
+let uid: String! = gid
+let group: String! = "sindri"
+let user: String! = group
+let owner: String! = user + ":" + group
+let home: String! = "/home/" + user
+
+let steamappDirectoryPath: String! = home + "/.local/share/sindri/steamapp"
+let steamClientSoPath: String! = steamappDirectoryPath + "/linux64/steamclient.so"
+
+let steamworksSdkRedistLinuxInclude: [String!]! = ["linux64/**", "libsteamwebrtc.so", "steamclient.so"]
+let defaultExclude: [String!]! = ["steamapps/", "steam_appid.txt"]
+
+"""
+The value if it's a string, else null.
+"""
+let asString(v: Decoded): String {
+  case (v) {
+    s: String! => s
+    else => null
+  }
+}
+
+"""
+The value if it's a table, else an empty one.
+"""
+let asTable(v: Decoded): Map[Decoded!]! {
+  case (v) {
+    m: Map[Decoded!]! => m
+    else => [:]
+  }
+}
+
+"""
+Decodes the first KeyValues (VDF) object in text, such as the output of
+steamcmd's app_info_print, which logs before and after it. Every value is a
+string or an object, so it's rewritten as JSON a token at a time.
+"""
+let decodeVdf(text: String!): Map[Decoded!]! {
+  let rest = text.split("{", limit: 2)[1] ?? ""
+  let json = "{"
+  let depth = 1
+  let key = ""
+  let haveKey = false
+  let needComma = false
+
+  rest.matchAll(`"((?:[^"\\]|\\.)*)"|[{}]`).each { m =>
+    if (depth > 0) {
+      let token = m.string
+      if (token == "{") {
+        json += (if (needComma) "," else "") + JSON.encode(key) + ":{"
+        haveKey = false
+        needComma = false
+        depth += 1
+      } else if (token == "}") {
+        json += "}"
+        needComma = true
+        depth = depth - 1
+      } else {
+        let s = (m.captures[0] ?? "").rewriteMatches(`\\(.)`) { e => e.captures[0] ?? "" }
+        if (haveKey) {
+          json += (if (needComma) "," else "") + JSON.encode(key) + ":" + JSON.encode(s)
+          haveKey = false
+          needComma = true
+        } else {
+          key = s
+          haveKey = true
+        }
+      }
+    }
+  }
+
+  if (depth > 0) {
+    raise "app_info_print did not output VDF"
+  }
+
+  JSON.decode(json) :: Map[Decoded!]!
+}
+
+"""
+The fields of a launch config that the images use.
+"""
+type Launch {
+  executable: String!
+  arguments: String!
+  oslist: String!
+}
+
+"""
+The app's launch configs, in order.
+"""
+let launches(appInfo: Map[Decoded!]!): [Launch!]! {
+  let launch = asTable(asTable(appInfo["config"])["launch"])
+  launch.keys.sortBy { k => k.toInt }.map { k =>
+    let l = asTable(launch[k])
+    Launch(
+      executable: asString(l["executable"]) ?? "",
+      arguments: asString(l["arguments"]) ?? "",
+      oslist: asString(asTable(l["config"])["oslist"]) ?? "",
+    )
+  }
+}
+
+"""
+The first of the app's launch configs that supports the OS, or any if os is
+empty.
+"""
+let getLaunch(appInfo: Map[Decoded!]!, os: String! = ""): Launch! {
+  let found = launches(appInfo).find { l => os == "" or l.oslist.contains(os) }
+  if (found == null) {
+    raise `did not find ${if (os == "") "a" else os} launch config`
+  }
+  found!
+}
+
+let steamcmdContainer: Container! = container.from("docker.io/steamcmd/steamcmd")
+
+"""
+The app's info, as steamcmd's app_info_print gives it. It changes whenever
+the app is updated, so it's never cached.
+"""
+let appInfoPrint(appId: Int!): Map[Decoded!]! {
+  let out = steamcmdContainer
+    .withEnvVariable("_SINDRI_CACHE", currentTimestamp)
+    .withExec(["steamcmd", "+login", "anonymous", "+app_info_print", toString(appId), "+quit"])
+    .combinedOutput
+  decodeVdf(out)
+}
+
+"""
+The app's files on the branch for the platform, along with its info.
+"""
+let appUpdate(
+  appId: Int!,
+  branch: String!,
+  platformType: String!,
+  betaPassword: String! = "",
+): {{directory: Directory!, appInfo: Map[Decoded!]!}}! {
+  let appInfo = appInfoPrint(appId)
+
+  let out = "/out"
+  let update = ["+app_update", toString(appId)]
+  if (branch != "public") {
+    update += ["-beta", branch]
+    if (betaPassword != "") {
+      update += ["-betapassword", betaPassword]
+    }
+  }
+
+  # Only download the app again when its branch has been updated.
+  let timeUpdated = asString(asTable(asTable(asTable(appInfo["depots"])["branches"])[branch])["timeupdated"])
+
+  let directory = steamcmdContainer
+    .withEnvVariable("_SINDRI_CACHE", timeUpdated ?? branch)
+    # Try to avoid exit 8 from "Missing configuration" error.
+    .withExec(["steamcmd", "+login", "anonymous", "+app_info_request", toString(appId), "+quit"])
+    .withExec(
+      ["steamcmd", "+force_install_dir", out, "+login", "anonymous", "+@sSteamCmdForcePlatformType", platformType]
+        + update
+        + ["+quit"],
+    )
+    .directory(out)
+
+  {{directory: directory, appInfo: appInfo}}
+}
+
+"""
+Copies the directory onto the container at the path, one layer per list of
+includes and a last layer of everything else, so that the parts that change
+least often are cached apart from the rest.
+"""
+let layerDirectoryOntoContainer(
+  directory: Directory!,
+  container: Container!,
+  path: String!,
+  includes: [[String!]!]!,
+  exclude: [String!]!,
+): Container! {
+  let ctr = container
+  includes.each { include =>
+    ctr = ctr.withDirectory(path, directory, include: include, exclude: exclude, owner: owner)
+  }
+  ctr.withDirectory(path, directory, exclude: exclude + includes.flatMap { i => i }, owner: owner)
+}
+
+"""
+A Debian container with the packages installed, adding the WineHQ repository
+if any of them are from it.
+"""
+let debian(packages: [String!]! = []): Container! {
+  let ctr = container.from("docker.io/library/debian:stable-slim")
+
+  if (packages.isEmpty) {
+    return ctr
+  }
+
+  if (packages.any { p => ["winehq-stable", "winehq-devel", "winehq-staging"].contains(p) }) {
+    ctr = withWinehq(debian(["ca-certificates"]))
+  }
+
+  ctr
+    .withExec(["apt-get", "update", "-y"])
+    .withExec(["apt-get", "install", "-y", "--no-install-recommends"] + packages)
+    .withExec(["apt-get", "clean"])
+    .withExec(["rm", "-rf", "/var/lib/apt/lists/*"])
+}
+
+let winehqKeyURL: String! = "https://dl.winehq.org/wine-builds/winehq.key"
+let winehqArchiveKeyPath: String! = "/etc/apt/keyrings/winehq-archive.key"
+
+let withWinehq(ctr: Container!): Container! {
+  let key = debian(["gpg"])
+    .withFile("/tmp/winehq.key", http(winehqKeyURL))
+    .withExec(["gpg", "--dearmor", "--output", "/tmp/winehq-archive.key", "/tmp/winehq.key"])
+    .file("/tmp/winehq-archive.key")
+
+  let sources = debian(["ca-certificates", "curl"])
+    .withExec([
+      "bash", "-c",
+      '. /etc/os-release && curl -o "/tmp/winehq.sources" "https://dl.winehq.org/wine-builds/$ID/dists/${VERSION_CODENAME}/winehq-${VERSION_CODENAME}.sources"',
+    ])
+    .file("/tmp/winehq.sources")
+
+  ctr
+    .withFile(winehqArchiveKeyPath, key)
+    .withExec(["dpkg", "--add-architecture", "i386"])
+    .withFile("/tmp/winehq.sources", sources)
+    .withExec([
+      "bash", "-c",
+      '. /etc/os-release && mv "/tmp/winehq.sources" "/etc/apt/sources.list.d/winehq-${VERSION_CODENAME}.sources"',
+    ])
+}
+
+"""
+A Wolfi container with the packages installed and the sindri user.
+"""
+let wolfiWithUser(packages: [String!]! = []): Container! {
+  wolfi
+    .container(packages: packages)
+    .withExec(["addgroup", "-S", "-g", gid, group])
+    .withExec(["adduser", "-S", "-G", group, "-u", uid, user])
+}
+
+"""
+A Debian container with the packages installed and the sindri user.
+"""
+let debianWithUser(packages: [String!]! = []): Container! {
+  debian(packages)
+    .withExec(["groupadd", "-r", "-g", gid, group])
+    .withExec(["useradd", "-m", "-g", group, "-u", uid, "-r", user])
+}
+
+"""
+Splits launch arguments on spaces, as the images' default arguments.
+"""
+let splitArgs(arguments: String!): [String!]! {
+  arguments.split(" ")
+}
+
+let abioticfactor(branch: String!): Container! {
+  let app = appUpdate(2857200, branch, "windows")
+  let launch = getLaunch(app.appInfo, os: "windows")
+
+  layerDirectoryOntoContainer(
+    app.directory,
+    debianWithUser(["winehq-stable"]),
+    steamappDirectoryPath,
+    [steamworksSdkRedistLinuxInclude, ["AbioticFactor/Content/**"], ["AbioticFactor/Binaries/**"]],
+    defaultExclude,
+  )
+    .withUser(user)
+    .withWorkdir(steamappDirectoryPath)
+    .withEntrypoint([
+      "wine",
+      steamappDirectoryPath + "/Binaries/Win64/AbioticFactorServer-Win64-Shipping.exe",
+      "-useperfthreads",
+      "-NoAsyncLoadingThread",
+    ])
+    .withDefaultArgs(splitArgs(launch.arguments))
+}
+
+let astroneer(branch: String!): Container! {
+  let app = appUpdate(728470, branch, "windows")
+  let launch = getLaunch(app.appInfo)
+
+  layerDirectoryOntoContainer(
+    app.directory,
+    debianWithUser(["winehq-stable"]),
+    steamappDirectoryPath,
+    [steamworksSdkRedistLinuxInclude, ["Astro/Content/**"]],
+    defaultExclude,
+  )
+    .withUser(user)
+    .withWorkdir(steamappDirectoryPath)
+    .withEntrypoint(["wine", steamappDirectoryPath + "/" + launch.executable])
+}
+
+let corekeeper(branch: String!): Container! {
+  let app = appUpdate(1963720, branch, "linux")
+
+  layerDirectoryOntoContainer(
+    app.directory,
+    debianWithUser(["ca-certificates", "curl", "locales", "libxi6", "xvfb"]),
+    steamappDirectoryPath,
+    [
+      steamworksSdkRedistLinuxInclude,
+      ["CoreKeeperServer_Data/Managed/**"],
+      ["CoreKeeperServer_Data/Plugins/**"],
+      ["CoreKeeperServer_Data/StreamingAssets/**"],
+    ],
+    defaultExclude + ["_readme.sh", "launch.sh"],
+  )
+    .withExec(["ln", "-s", steamClientSoPath, "/usr/lib/x86_64-linux-gnu/steamclient.so"])
+    .withUser(user)
+    .withWorkdir(steamappDirectoryPath)
+    .withEntrypoint([steamappDirectoryPath + "/_launch.sh", "-logfile", "/dev/stdout"])
+}
+
+let enshrouded(branch: String!): Container! {
+  let app = appUpdate(2278520, branch, "windows")
+  let launch = getLaunch(app.appInfo)
+
+  layerDirectoryOntoContainer(
+    app.directory,
+    debianWithUser(["winehq-stable"]),
+    steamappDirectoryPath,
+    [
+      steamworksSdkRedistLinuxInclude,
+      ["enshrouded_server.kfc"],
+      ["enshrouded_server_00*.dat"],
+      ["enshrouded_server_01*.dat"],
+      ["enshrouded_server_02*.dat"],
+      ["enshrouded_server_03*.dat"],
+    ],
+    defaultExclude,
+  )
+    .withUser(user)
+    .withWorkdir(steamappDirectoryPath)
+    .withEntrypoint(["wine", steamappDirectoryPath + "/" + launch.executable])
+}
+
+let palworld(branch: String!): Container! {
+  let app = appUpdate(2394010, branch, "linux")
+  let launch = getLaunch(app.appInfo, os: "linux")
+
+  layerDirectoryOntoContainer(
+    app.directory,
+    wolfiWithUser(["ca-certificates-bundle"]),
+    steamappDirectoryPath,
+    [steamworksSdkRedistLinuxInclude, ["Pal/Content/**"]],
+    defaultExclude,
+  )
+    .withUser(user)
+    .withWorkdir(steamappDirectoryPath)
+    .withEntrypoint([steamappDirectoryPath + "/" + launch.executable])
+    .withDefaultArgs(splitArgs(launch.arguments))
+}
+
+let satisfactory(branch: String!): Container! {
+  let app = appUpdate(1690800, branch, "linux")
+  let launch = getLaunch(app.appInfo, os: "linux")
+
+  layerDirectoryOntoContainer(
+    app.directory,
+    wolfiWithUser,
+    steamappDirectoryPath,
+    [steamworksSdkRedistLinuxInclude, ["FactoryGame/**"], ["Engine/Plugins/**"], ["Engine/Binaries/**"]],
+    defaultExclude,
+  )
+    .withUser(user)
+    .withWorkdir(steamappDirectoryPath)
+    .withEntrypoint([steamappDirectoryPath + "/" + launch.executable])
+}
+
+let valheim(branch: String!): Container! {
+  let app = appUpdate(896660, branch, "linux")
+
+  layerDirectoryOntoContainer(
+    app.directory,
+    wolfiWithUser(["zlib"]),
+    steamappDirectoryPath,
+    [steamworksSdkRedistLinuxInclude, ["valheim_server_Data/StreamingAssets/**"]],
+    defaultExclude + ["docker/", "docker_start_server.sh", "start_server_xterm.sh", "start_server.sh"],
+  )
+    .withExec(["ln", "-s", steamClientSoPath, "/usr/lib/steamclient.so"])
+    .withUser(user)
+    .withWorkdir(steamappDirectoryPath)
+    .withEntrypoint([steamappDirectoryPath + "/valheim_server.x86_64"])
+    .withDefaultArgs(["-name", "My server", "-port", "2456", "-world", "Dedicated", "-password", "secret", "-crossplay"])
+}
+
+"""
+A Sindri module that builds Steamapp dedicated server containers.
+
+The name parameter should match a supported game name (e.g. "palworld",
+"valheim", "satisfactory"), and the reference parameter specifies the server
+branch, with "latest" defaulting to "public".
+
+For example, `docker pull localhost:5000/valheim:publictest` will build a
+Valheim Dedicated Server container using the publictest branch.
+
+Supported games include Abiotic Factor, Astroneer, Core Keeper, Enshrouded,
+Palworld, Satisfactory, and Valheim.
+"""
+type Sindri {
+  """
+  Builds the dedicated server of the game that name names, on the branch
+  that reference names.
+  """
+  image(name: String!, reference: String!): Container! {
+    let branch = if (reference == "latest") "public" else reference
+
+    case (name) {
+      "abioticfactor" => abioticfactor(branch)
+      "astroneer" => astroneer(branch)
+      "corekeeper" => corekeeper(branch)
+      "enshrouded" => enshrouded(branch)
+      "palworld" => palworld(branch)
+      "satisfactory" => satisfactory(branch)
+      "valheim" => valheim(branch)
+      else => raise `invalid name ${name}, try one of: abioticfactor, astroneer, corekeeper, enshrouded, palworld, satisfactory, valheim`
+    }
+  }
+}

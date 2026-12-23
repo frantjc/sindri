@@ -1,0 +1,9 @@
+name: Free disk space
+description: Removes preinstalled toolchains from the GitHub-hosted runner to free up disk space
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      if: runner.environment == 'github-hosted'
+      run: |
+        sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup

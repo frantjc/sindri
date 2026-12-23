@@ -15,7 +15,7 @@ Sindri uses [Dagger](https://dagger.io/) to build images on-demand. It can store
 
 ### dagger
 
-Any Dagger module "sindri" that exposes a function "container" which takes two strings as arguments ["name" for the `<name>` and "reference" for the `<reference>`](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#pulling-manifests) and returns a Dagger container is supported--just run `sindri` from the module's directory. See [interface](modules/interface/) for a minimal example, and the rest of the [modules](modules/) for some cool use-cases. Following is a list of example uses of Sindri's in-tree modules, plus instructions on how to use your own.
+Any Dagger module "sindri" that exposes a function "image" which takes two strings as arguments ["name" for the `<name>` and "reference" for the `<reference>`](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#pulling-manifests) and returns a Dagger container is supported--just run `sindri` from the module's directory, or point `--module` at it, which takes a local path or a Git reference. See the [modules](modules/) for some cool use-cases. Following is a list of example uses of Sindri's in-tree modules, plus instructions on how to use your own.
 
 #### steamapps
 
@@ -61,7 +61,7 @@ docker pull localhost:5000/github.com/frantjc/sindri/testdata
 
 #### bring your own
 
-Run Sindri from the directory of your module that implements Sindri's Dagger module [interface](modules/interface/main.go):
+Run Sindri from the directory of your module, a Dagger module named "sindri" with a function `image(name: String!, reference: String!): Container!`:
 
 ```sh
 docker run --volume `pwd`:/home/sindri/.config/sindri/module --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug

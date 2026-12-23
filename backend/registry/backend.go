@@ -12,13 +12,13 @@ import (
 	"strconv"
 	"strings"
 
+	"dagger.io/dagger/core"
 	ghauth "github.com/cli/go-gh/v2/pkg/auth"
 	"github.com/fluxcd/pkg/auth"
 	"github.com/fluxcd/pkg/auth/aws"
 	"github.com/fluxcd/pkg/auth/azure"
 	authutils "github.com/fluxcd/pkg/auth/utils"
 	"github.com/frantjc/sindri/backend"
-	"github.com/frantjc/sindri/internal/dagger"
 	"github.com/frantjc/sindri/internal/httputil"
 	"github.com/frantjc/sindri/internal/logutil"
 	xslices "github.com/frantjc/x/slices"
@@ -131,7 +131,7 @@ var (
 )
 
 // Store implements backend.Backend.
-func (r *Registry) Store(ctx context.Context, container *dagger.Container, dag *dagger.Client, name, reference string) (digest.Digest, error) {
+func (r *Registry) Store(ctx context.Context, container *core.Container, dag *core.Query, name, reference string) (digest.Digest, error) {
 	ref := fmt.Sprintf("%s:%s",
 		path.Join(r.Host, r.Repository, name),
 		reference,
@@ -203,7 +203,7 @@ func (b *Registry) proxy(query string, elem ...string) http.Handler {
 		req, err := http.NewRequestWithContext(r.Context(), r.Method, u.String(), nil)
 		if err != nil {
 			log.Error(err.Error())
-			http.Error(w, err.Error(), httputil.HTTPStatusCode(err))
+			httputil.Error(w, err, "")
 			return
 		}
 		req.Header = r.Header.Clone()
@@ -213,7 +213,7 @@ func (b *Registry) proxy(query string, elem ...string) http.Handler {
 		res, err := http.DefaultTransport.RoundTrip(req)
 		if err != nil {
 			log.Error(err.Error())
-			http.Error(w, err.Error(), httputil.HTTPStatusCode(err))
+			httputil.Error(w, err, "")
 			return
 		}
 		defer res.Body.Close()

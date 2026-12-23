@@ -13,10 +13,11 @@ import (
 	"path/filepath"
 	"time"
 
+	"dagger.io/dagger"
+	"dagger.io/dagger/core"
 	"github.com/adrg/xdg"
 	"github.com/frantjc/sindri"
 	"github.com/frantjc/sindri/backend"
-	"github.com/frantjc/sindri/internal/dagger"
 	"github.com/frantjc/sindri/internal/logutil"
 	"github.com/spf13/cobra"
 	"golang.org/x/sync/errgroup"
@@ -29,6 +30,7 @@ var (
 func NewSindri(version string) *cobra.Command {
 	var (
 		address    string
+		module     string
 		storage    string
 		certFile   string
 		keyFile    string
@@ -73,14 +75,22 @@ func NewSindri(version string) *cobra.Command {
 				}
 				defer daggerLog.Close()
 
-				dag, err := dagger.Connect(ctx,
+				client, err := dagger.Connect(ctx,
 					dagger.WithLogOutput(daggerLog),
 					dagger.WithVerbosity(int(slogConfig.Level()/4)),
 				)
 				if err != nil {
 					return err
 				}
-				defer dag.Close()
+				defer client.Close()
+
+				dag := core.NewQuery(client)
+
+				log.Info("serving module...", "module", module)
+
+				if err = dag.ModuleSource(module).AsModule().Serve(ctx); err != nil {
+					return fmt.Errorf("serve module %s: %w", module, err)
+				}
 
 				if !cmd.Flag("backend").Changed {
 					if os.MkdirAll(cache, 0755); err != nil {
@@ -126,10 +136,13 @@ func NewSindri(version string) *cobra.Command {
 	slogConfig.AddFlags(cmd.Flags())
 
 	cmd.Flags().StringVar(&address, "addr", ":5000", "Address to listen on")
+	cmd.Flags().StringVar(&module, "module", ".", "Sindri module to build images with, a local path or Git reference")
 	cmd.Flags().StringVar(&storage, "backend", fmt.Sprintf("file://%s", cache), "Storage backend URL")
 
 	cmd.Flags().StringVar(&certFile, "tls-crt", "", "TLS certificate file")
+	_ = cmd.MarkFlagFilename("tls-crt", "crt", "pem", "cer")
 	cmd.Flags().StringVar(&keyFile, "tls-key", "", "TLS private key file")
+	_ = cmd.MarkFlagFilename("tls-key", "key", "pem")
 	cmd.MarkFlagsRequiredTogether("tls-crt", "tls-key")
 
 	return cmd

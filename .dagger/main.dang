@@ -1,0 +1,184 @@
+let gid: String! = "1001"
+let uid: String! = gid
+let group: String! = "sindri"
+let user: String! = group
+let owner: String! = user + ":" + group
+let home: String! = "/home/" + user
+
+let registry: String! = "ghcr.io"
+
+"""
+The Sindri modules in modules/ that images are published for. The first is
+the default.
+"""
+let modules: [String!]! = ["steamapps", "wolfi", "git"]
+
+"""
+Development tasks for sindri: testing, building and releasing.
+"""
+type SindriDev {
+  """
+  Builds the sindri binary.
+  """
+  binary(
+    ws: Workspace!,
+    version: String! = "v0.0.0-unknown",
+    goarch: String! = "",
+    goos: String! = "",
+  ): File! {
+    go(ws, gitignore: true).build(
+      pkg: "./cmd/sindri",
+      ldflags: "-s -w -X main.version=" + version,
+      goos: goos,
+      goarch: goarch,
+    )
+  }
+
+  """
+  A tool from mise.toml, as mise installs it, so that the image has the same
+  version as the host.
+  """
+  let tool(ws: Workspace!, name: String!): File! {
+    mise(ws)
+      .container(tools: [name])
+      .withExec(["sh", "-c", `cp "$(mise which ${name})" /tmp/${name}`])
+      .file("/tmp/" + name)
+  }
+
+  """
+  The sindri binary in a minimal container with the dagger CLI, which it
+  connects to an engine with, kubectl, which the CLI connects to engines in
+  Kubernetes with, and the module, which it serves.
+  """
+  container(
+    ws: Workspace!,
+    version: String! = "v0.0.0-unknown",
+    """
+    The Sindri module in modules/ to build images with.
+    """
+    module: String! = "steamapps",
+  ): Container! {
+    if (!modules.contains(module)) {
+      raise `unknown module "${module}", try one of: ${modules.join(", ")}`
+    }
+
+    wolfi
+      .container
+      .withExec(["addgroup", "-S", "-g", gid, group])
+      .withExec(["adduser", "-S", "-G", group, "-u", uid, user])
+      .withEnvVariable("PATH", home + "/.local/bin:$PATH", expand: true)
+      .withFile(home + "/.local/bin/sindri", binary(ws, version: version), expand: true, owner: owner, permissions: 448)
+      .withEnvVariable("_EXPERIMENTAL_DAGGER_CLI_BIN", home + "/.local/bin/dagger")
+      .withFile(home + "/.local/bin/dagger", tool(ws, "dagger"), owner: owner, permissions: 448)
+      .withFile(home + "/.local/bin/kubectl", tool(ws, "kubectl"), owner: owner, permissions: 448)
+      .withExec(["chown", "-R", owner, home])
+      .withUser(user)
+      .withWorkdir(home + "/.config/sindri/module")
+      .withDirectory(".", ws.directory("/modules/" + module, exclude: ["*_test.go"]), owner: owner)
+      .withEntrypoint(["sindri"])
+  }
+
+  """
+  Builds the container for each module.
+  """
+  build(ws: Workspace!): Void @check {
+    modules.each { module =>
+      container(ws, module: module).sync
+    }
+    null
+  }
+
+  """
+  Runs sindri on port 5000, building images with the module and storing them
+  in the cache volume, over TLS if given a certificate and its key.
+  """
+  @up
+  service(
+    ws: Workspace!,
+    """
+    The Sindri module in modules/ to build images with.
+    """
+    module: String! = "steamapps",
+    """
+    The PEM-encoded TLS certificate to serve with, along with tlsKey.
+    """
+    tlsCrt: File,
+    """
+    The PEM-encoded private key of tlsCrt.
+    """
+    tlsKey: Secret,
+    """
+    The name of the cache volume that images are stored in.
+    """
+    cache: String! = "sindri",
+  ): Service! {
+    let cachePath = home + "/.cache/sindri"
+    let args = ["--backend", "file://" + cachePath + "?no_tmp_dir=1", "--debug"]
+    let ctr = container(ws, module: module)
+      .withMountedCache(cachePath, cacheVolume(cache), owner: owner)
+      .withExposedPort(5000)
+
+    if (tlsCrt != null and tlsKey != null) {
+      let crt = home + "/.config/sindri/tls.crt"
+      let key = home + "/.config/sindri/tls.key"
+      ctr = ctr
+        .withMountedFile(crt, tlsCrt, owner: owner)
+        .withMountedSecret(key, tlsKey, owner: owner)
+      args += ["--tls-crt", crt, "--tls-key", key]
+    } else if (tlsCrt != null or tlsKey != null) {
+      raise "tlsCrt and tlsKey must be given together"
+    }
+
+    ctr.asService(
+      args: args,
+      experimentalPrivilegedNesting: true,
+      useEntrypoint: true,
+    )
+  }
+
+  """
+  Publishes the container of each module for the latest tag to ghcr.io,
+  tagged with the version without its leading "v" (and without build
+  metadata, which image tags can't contain) and the module. A prerelease is
+  tagged only with its version; any other release also with its major.minor,
+  its major and the module alone. The default module's container is also
+  tagged without the module. Returns the published references.
+  """
+  @cache(policy: FunctionCachePolicy.NEVER)
+  release(
+    ws: Workspace!,
+    githubToken: Secret!,
+    githubRepo: String! = "",
+  ): [String!]! {
+    let parts = githubRepo.split("/", limit: 2)
+    if (parts.length != 2) {
+      raise `expected org/repo format, got "${githubRepo}"`
+    }
+
+    let src = ws.directory("/", gitignore: true)
+    let tag = src.asGit.latest.ref.trimPrefix("refs/tags/")
+
+    let v = SemVer(tag)
+    # Image tags can't contain build metadata.
+    let version = v.withBuild(null).string
+    let tags = if (v.isPrerelease) {
+      [version]
+    } else {
+      [version, `${v.major}.${v.minor}`, `${v.major}`, "latest"]
+    }
+
+    modules.flatMap { module =>
+      let image = container(ws, version: tag, module: module)
+        .withRegistryAuth(registry, "x-access-token", githubToken)
+
+      let moduleTags = tags.map { t => if (t == "latest") module else `${t}-${module}` }
+      if (module == modules[0]) {
+        moduleTags += tags
+      }
+
+      moduleTags.map { t =>
+        image.publish(`${registry}/${githubRepo}:${t}`)
+      }
+    }
+  }
+}

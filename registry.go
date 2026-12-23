@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
+	"dagger.io/dagger/core"
 	"github.com/frantjc/sindri/backend"
-	"github.com/frantjc/sindri/internal/dagger"
 	"github.com/frantjc/sindri/internal/httputil"
 	"github.com/frantjc/sindri/internal/logutil"
 	"github.com/google/uuid"
@@ -17,15 +17,27 @@ func dig(reference string) (digest.Digest, bool) {
 	return d, d.Validate() == nil
 }
 
-func Handler(dag *dagger.Client, b backend.Backend) http.Handler {
+// Image returns the container that the served Sindri module builds for the
+// image name at the reference.
+func Image(dag *core.Query, name, reference string) *core.Container {
+	return new(core.Container).WithGraphQLQuery(
+		dag.QueryBuilder().
+			Select("sindri").
+			Select("image").
+			Arg("name", name).
+			Arg("reference", reference),
+	)
+}
+
+// Handler serves the OCI Distribution API for images that the Sindri module
+// served in dag's session builds, stored in b.
+func Handler(dag *core.Query, b backend.Backend) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /v2", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/v2/", http.StatusMovedPermanently)
 	})
 
-	// TODO(frantjc): Use github.com/opencontainers/distribution-spec/specs-go/v1.ErrorResponse with correct error codes
-	// instead of http.Error(). See https://github.com/opencontainers/distribution-spec/blob/main/spec.md#error-codes.
 	if ab, ok := b.(backend.AuthBackend); ok {
 		mux.HandleFunc("GET /v2/{$}", func(w http.ResponseWriter, r *http.Request) {
 			ctx := r.Context()
@@ -34,7 +46,7 @@ func Handler(dag *dagger.Client, b backend.Backend) http.Handler {
 			handler, err := ab.Root(ctx)
 			if err != nil {
 				log.Error(err.Error())
-				http.Error(w, err.Error(), httputil.HTTPStatusCode(err))
+				httputil.Error(w, err, "")
 				return
 			}
 
@@ -48,7 +60,7 @@ func Handler(dag *dagger.Client, b backend.Backend) http.Handler {
 			handler, err := ab.Token(ctx)
 			if err != nil {
 				log.Error(err.Error())
-				http.Error(w, err.Error(), httputil.HTTPStatusCode(err))
+				httputil.Error(w, err, "")
 				return
 			}
 
@@ -84,14 +96,13 @@ func Handler(dag *dagger.Client, b backend.Backend) http.Handler {
 				var err error
 				if d, err = b.Store(
 					ctx,
-					// FIXME(frantjc): Hopefuly a temporary workaround for dag.Sindri() not being generated.
-					new(dagger.Sindri{}).WithGraphQLQuery(dag.QueryBuilder().Select("sindri")).Image(name, reference),
+					Image(dag, name, reference),
 					dag,
 					name,
 					reference,
 				); err != nil {
 					log.Error(err.Error())
-					http.Error(w, err.Error(), httputil.HTTPStatusCode(err))
+					httputil.Error(w, err, httputil.CodeManifestUnknown)
 					return
 				}
 			}
@@ -102,19 +113,25 @@ func Handler(dag *dagger.Client, b backend.Backend) http.Handler {
 			)
 			if err != nil {
 				log.Error(err.Error())
-				http.Error(w, err.Error(), httputil.HTTPStatusCode(err))
+				httputil.Error(w, err, httputil.CodeManifestUnknown)
 				return
 			}
 
 			handler.ServeHTTP(w, r)
 		case "blobs":
+			d, ok := dig(reference)
+			if !ok {
+				httputil.WriteError(w, http.StatusBadRequest, httputil.CodeDigestInvalid, "invalid digest "+reference)
+				return
+			}
+
 			handler, err := b.Blob(
 				ctx,
-				name, digest.Digest(reference),
+				name, d,
 			)
 			if err != nil {
 				log.Error(err.Error())
-				http.Error(w, err.Error(), httputil.HTTPStatusCode(err))
+				httputil.Error(w, err, httputil.CodeBlobUnknown)
 				return
 			}
 

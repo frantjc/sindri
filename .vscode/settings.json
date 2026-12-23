@@ -1,3 +1,3 @@
 {
-  "go.buildTags": "dagger,git,steamapps,wolfi"
+  "go.buildTags": "dagger"
 }
