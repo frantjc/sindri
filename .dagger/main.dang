@@ -214,15 +214,13 @@ type SindriDev {
   Linux and macOS on amd64 and arm64 as assets. A release is made latest once
   its assets and containers are published; a prerelease is published as one
   from the start.
-
-  Returns a report of the published images and release assets.
   """
   @cache(policy: FunctionCachePolicy.NEVER)
   release(
     ws: Workspace!,
     githubToken: Secret!,
     githubRepo: String! = "",
-  ): Report! {
+  ): Void {
     let parts = githubRepo.split("/", limit: 2)
     if (parts.length != 2) {
       raise `expected org/repo format, got "${githubRepo}"`
@@ -269,12 +267,12 @@ type SindriDev {
 
     let image = container(ws, version: tag)
       .withRegistryAuth(registry, "x-access-token", githubToken)
-    let refs = tags.map { t => image.publish(`${registry}/${githubRepo}:${t}`) }
+    tags.each { t => image.publish(`${registry}/${githubRepo}:${t}`) }
 
     if (!v.isPrerelease) {
       ghRelease.edit(latest: true)
     }
 
-    Report(refs, githubRepo, tag, ghRelease.assets.{{name, digest, url}}.map { a => ReleaseAsset(a.name, a.digest, a.url) })
+    null
   }
 }

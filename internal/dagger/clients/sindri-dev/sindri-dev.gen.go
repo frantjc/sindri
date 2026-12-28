@@ -35,7 +35,8 @@ type SindriDev struct { // sindri-dev (../../:0:0)
 	// field again.
 	refetchID bool
 
-	id *ID
+	id      *ID
+	release *Void
 }
 
 func (r *SindriDev) WithGraphQLQuery(q *querybuilder.Selection) *SindriDev {
@@ -192,11 +193,12 @@ type SindriDevReleaseOpts struct {
 // Linux and macOS on amd64 and arm64 as assets. A release is made latest once
 // its assets and containers are published; a prerelease is published as one
 // from the start.
-//
-// Returns a report of the published images and release assets.
-func (r *SindriDev) Release(ws *Workspace, githubToken *Secret, opts ...SindriDevReleaseOpts) *SindriDevReport { // sindri-dev (../../:0:0)
+func (r *SindriDev) Release(ctx context.Context, ws *Workspace, githubToken *Secret, opts ...SindriDevReleaseOpts) error { // sindri-dev (../../:0:0)
 	assertNotNil("ws", ws)
 	assertNotNil("githubToken", githubToken)
+	if r.release != nil {
+		return nil
+	}
 	q := r.query.Select("release")
 	for i := len(opts) - 1; i >= 0; i-- {
 		// `githubRepo` optional argument
@@ -207,10 +209,7 @@ func (r *SindriDev) Release(ws *Workspace, githubToken *Secret, opts ...SindriDe
 	q = q.Arg("ws", ws)
 	q = q.Arg("githubToken", githubToken)
 
-	return &SindriDevReport{
-		query:     q,
-		refetchID: true,
-	}
+	return q.Execute(ctx)
 }
 
 // SindriDevServiceOpts contains options for SindriDev.Service
@@ -284,284 +283,5 @@ func (r *SindriDev) Service(ws *Workspace, opts ...SindriDevServiceOpts) *Servic
 // AsNode returns this SindriDev as a Node.
 // This is a local type conversion — no GraphQL call.
 func (r *SindriDev) AsNode() Node {
-	return new(NodeClient).WithGraphQLQuery(r.query)
-}
-
-// An asset of a GitHub release.
-type SindriDevReleaseAsset struct { // sindri-dev (../../:0:0)
-	query *querybuilder.Selection
-	// refetchID is set when this object is built through a field marked
-	// @reevaluate: it fetches its ID on every use, so each use evaluates that
-	// field again.
-	refetchID bool
-
-	digest *string
-	id     *ID
-	name   *string
-	url    *string
-}
-
-func (r *SindriDevReleaseAsset) WithGraphQLQuery(q *querybuilder.Selection) *SindriDevReleaseAsset {
-	return &SindriDevReleaseAsset{
-		query: q,
-		// The query's origin is unknown: it may go through a field that
-		// must be reevaluated.
-		refetchID: true,
-	}
-}
-
-// The content digest of the asset, e.g. sha256:...
-func (r *SindriDevReleaseAsset) Digest(ctx context.Context) (string, error) { // sindri-dev (../../:0:0)
-	if r.digest != nil {
-		return *r.digest, nil
-	}
-	q := r.query.Select("digest")
-
-	var response string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
-// A unique identifier for this SindriDevReleaseAsset.
-func (r *SindriDevReleaseAsset) ID(ctx context.Context) (ID, error) {
-	if r.id != nil {
-		return *r.id, nil
-	}
-	q := r.query.Select("id")
-
-	var response ID
-
-	q = q.Bind(&response)
-	if r.refetchID {
-		return response, q.Execute(ctx)
-	}
-	return memoizedID(ctx, r.query, func() (ID, error) {
-		err := q.Execute(ctx)
-		return response, err
-	})
-}
-
-// XXX_GraphQLType is an internal function. It returns the native GraphQL type name
-func (r *SindriDevReleaseAsset) XXX_GraphQLType() string {
-	return "SindriDevReleaseAsset"
-}
-
-// XXX_GraphQLIDType is an internal function. It returns the native GraphQL type name for the ID of this object
-func (r *SindriDevReleaseAsset) XXX_GraphQLIDType() string {
-	return "ID"
-}
-
-// XXX_GraphQLID is an internal function. It returns the underlying type ID
-func (r *SindriDevReleaseAsset) XXX_GraphQLID(ctx context.Context) (string, error) {
-	id, err := r.ID(ctx)
-	if err != nil {
-		return "", err
-	}
-	return string(id), nil
-}
-
-func (r *SindriDevReleaseAsset) MarshalJSON() ([]byte, error) {
-	id, err := r.ID(marshalCtx)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(id)
-}
-func (r *SindriDevReleaseAsset) UnmarshalJSON(bs []byte) error {
-	var id string
-	err := json.Unmarshal(bs, &id)
-	if err != nil {
-		return err
-	}
-	*r = SindriDevReleaseAsset{query: selectNode(Connect().QueryBuilder(), id, "SindriDevReleaseAsset")}
-	return nil
-}
-
-func (r *SindriDevReleaseAsset) Name(ctx context.Context) (string, error) { // sindri-dev (../../:0:0)
-	if r.name != nil {
-		return *r.name, nil
-	}
-	q := r.query.Select("name")
-
-	var response string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
-func (r *SindriDevReleaseAsset) URL(ctx context.Context) (string, error) { // sindri-dev (../../:0:0)
-	if r.url != nil {
-		return *r.url, nil
-	}
-	q := r.query.Select("url")
-
-	var response string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
-// AsNode returns this SindriDevReleaseAsset as a Node.
-// This is a local type conversion — no GraphQL call.
-func (r *SindriDevReleaseAsset) AsNode() Node {
-	return new(NodeClient).WithGraphQLQuery(r.query)
-}
-
-// What a release published.
-type SindriDevReport struct { // sindri-dev (../../:0:0)
-	query *querybuilder.Selection
-	// refetchID is set when this object is built through a field marked
-	// @reevaluate: it fetches its ID on every use, so each use evaluates that
-	// field again.
-	refetchID bool
-
-	id   *ID
-	repo *string
-	tag  *string
-}
-
-func (r *SindriDevReport) WithGraphQLQuery(q *querybuilder.Selection) *SindriDevReport {
-	return &SindriDevReport{
-		query: q,
-		// The query's origin is unknown: it may go through a field that
-		// must be reevaluated.
-		refetchID: true,
-	}
-}
-
-// The GitHub release's assets.
-func (r *SindriDevReport) Assets(ctx context.Context) ([]SindriDevReleaseAsset, error) { // sindri-dev (../../:0:0)
-	q := r.query.Select("assets")
-
-	q = q.Select("id")
-
-	type assets struct {
-		Id ID
-	}
-
-	convert := func(fields []assets) []SindriDevReleaseAsset {
-		out := []SindriDevReleaseAsset{}
-
-		for i := range fields {
-			val := SindriDevReleaseAsset{id: &fields[i].Id}
-			val.query = selectNode(q.Root(), fields[i].Id, "SindriDevReleaseAsset")
-			out = append(out, val)
-		}
-
-		return out
-	}
-	var response []assets
-
-	q = q.Bind(&response)
-
-	err := q.Execute(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return convert(response), nil
-}
-
-// A unique identifier for this SindriDevReport.
-func (r *SindriDevReport) ID(ctx context.Context) (ID, error) {
-	if r.id != nil {
-		return *r.id, nil
-	}
-	q := r.query.Select("id")
-
-	var response ID
-
-	q = q.Bind(&response)
-	if r.refetchID {
-		return response, q.Execute(ctx)
-	}
-	return memoizedID(ctx, r.query, func() (ID, error) {
-		err := q.Execute(ctx)
-		return response, err
-	})
-}
-
-// XXX_GraphQLType is an internal function. It returns the native GraphQL type name
-func (r *SindriDevReport) XXX_GraphQLType() string {
-	return "SindriDevReport"
-}
-
-// XXX_GraphQLIDType is an internal function. It returns the native GraphQL type name for the ID of this object
-func (r *SindriDevReport) XXX_GraphQLIDType() string {
-	return "ID"
-}
-
-// XXX_GraphQLID is an internal function. It returns the underlying type ID
-func (r *SindriDevReport) XXX_GraphQLID(ctx context.Context) (string, error) {
-	id, err := r.ID(ctx)
-	if err != nil {
-		return "", err
-	}
-	return string(id), nil
-}
-
-func (r *SindriDevReport) MarshalJSON() ([]byte, error) {
-	id, err := r.ID(marshalCtx)
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(id)
-}
-func (r *SindriDevReport) UnmarshalJSON(bs []byte) error {
-	var id string
-	err := json.Unmarshal(bs, &id)
-	if err != nil {
-		return err
-	}
-	*r = SindriDevReport{query: selectNode(Connect().QueryBuilder(), id, "SindriDevReport")}
-	return nil
-}
-
-// The published image references, each <repository>:<tag>@<digest>.
-func (r *SindriDevReport) Images(ctx context.Context) ([]string, error) { // sindri-dev (../../:0:0)
-	q := r.query.Select("images")
-
-	var response []string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
-// The GitHub release that was published, as owner/name and its tag.
-func (r *SindriDevReport) Repo(ctx context.Context) (string, error) { // sindri-dev (../../:0:0)
-	if r.repo != nil {
-		return *r.repo, nil
-	}
-	q := r.query.Select("repo")
-
-	var response string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
-func (r *SindriDevReport) Tag(ctx context.Context) (string, error) { // sindri-dev (../../:0:0)
-	if r.tag != nil {
-		return *r.tag, nil
-	}
-	q := r.query.Select("tag")
-
-	var response string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
-// The report as Markdown, such as for $GITHUB_STEP_SUMMARY.
-func (r *SindriDevReport) ToMarkdown() *File { // sindri-dev (../../:0:0)
-	q := r.query.Select("toMarkdown")
-
-	return new(File).WithGraphQLQuery(q)
-}
-
-// AsNode returns this SindriDevReport as a Node.
-// This is a local type conversion — no GraphQL call.
-func (r *SindriDevReport) AsNode() Node {
 	return new(NodeClient).WithGraphQLQuery(r.query)
 }

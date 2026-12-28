@@ -24,6 +24,3 @@ jobs:
           dagger api call release
           --github-repo=${{ github.repository }}
           --github-token=env://GITHUB_TOKEN
-          to-markdown
-          contents
-          >> "$GITHUB_STEP_SUMMARY"

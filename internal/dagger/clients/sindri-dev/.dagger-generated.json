@@ -1,7 +1,7 @@
 {
   "version": 1,
   "files": {
-    "dagger.gen.go": "b79ebd59026faf27ef2868229f1a84d2b2472c51be7d1e57dd3b71babe5b8254",
-    "sindri-dev.gen.go": "2717ff599e345c9da82a951041c47e0ae263e7ed2d81ba3f7f4a88c2db154a82"
+    "dagger.gen.go": "bad900e29ad10d20de3f75bc1536686c4fcb0aff400d50c2832b386e37dd7aab",
+    "sindri-dev.gen.go": "4a114bbe64d1af92b33d3dcb547ea4525d5322eb93d095a5e32649365db08ee3"
   }
 }
