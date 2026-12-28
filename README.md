@@ -2,7 +2,7 @@
 
 Sindri is a read-only container registry that builds images on demand, as they are pulled, with [Dagger](https://dagger.io/).
 
-**See the [docs](docs/README.md) for how to use `sindri`**: [running it](docs/running.md) with `dagger`, `kubectl`, or `docker`; its [modules](docs/modules.md) where it stores images, its [backends](docs/backends.md); and [how it works](docs/how-it-works.md).
+**See the [docs](docs/README.md) for how to use `sindri`**: [running it](docs/running.md) with `dagger`, `kubectl`, or `docker`; its [modules](docs/modules.md); its storage [backends](docs/backends.md); and [how it works](docs/how-it-works.md).
 
 ## use cases
 

@@ -15,8 +15,8 @@ Sindri's repository is a Dagger workspace with a `SindriDev.service` service, wh
 From anywhere, serve a module on port 5000:
 
 ```sh
-dagger api call -W github.com/frantjc/sindri@v0.2.0 service \
-  --module github.com/frantjc/sindri/modules/steamapps@v0.2.0 \
+dagger api call -W github.com/frantjc/sindri@v0.2.1 service \
+  --module github.com/frantjc/sindri/modules/steamapps@v0.2.1 \
   up --ports 5000:5000
 ```
 
@@ -33,7 +33,7 @@ dagger start SindriDev.service
 [deploy](../deploy) is a [kustomization](https://kubectl.docs.kubernetes.io/references/kustomize/) that runs Sindri in the `sindri` namespace:
 
 ```sh
-kubectl apply -k 'https://github.com/frantjc/sindri/deploy?ref=v0.2.0'
+kubectl apply -k 'https://github.com/frantjc/sindri/deploy?ref=v0.2.1'
 ```
 
 It serves the steamapps module, as a Git reference pinned to the same release. It sets `DAGGER_ENGINE=image+kubectl://?namespace=<namespace>`, so the image's `kubectl`, as Sindri's ServiceAccount, starts an engine Pod, `dagger-engine-v<version>-<hash>`, in the namespace. It includes:
@@ -50,7 +50,7 @@ Use a kustomization of your own to change it. For example, to serve the wolfi mo
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - https://github.com/frantjc/sindri/deploy?ref=v0.2.0
+  - https://github.com/frantjc/sindri/deploy?ref=v0.2.1
 patches:
   - target:
       kind: Deployment
@@ -58,7 +58,7 @@ patches:
     patch: |
       - op: replace
         path: /spec/template/spec/containers/0/args/0
-        value: --module=github.com/frantjc/sindri/modules/wolfi@v0.2.0
+        value: --module=github.com/frantjc/sindri/modules/wolfi@v0.2.1
       - op: replace
         path: /spec/template/spec/containers/0/env/1/value
         value: image+kubectl://?namespace=$(POD_NAMESPACE)&volume=pvc:dagger-engine
@@ -78,8 +78,8 @@ Sindri's image includes the `docker` CLI. Given the host's Docker socket, Dagger
 docker run \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --group-add "$(stat -c %g /var/run/docker.sock)" \
-  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.0 \
-  --module github.com/frantjc/sindri/modules/steamapps@v0.2.0 --debug
+  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.1 \
+  --module github.com/frantjc/sindri/modules/steamapps@v0.2.1 --debug
 ```
 
 - The image runs as a non-root user, `sindri`, so `--group-add` gives it the group that owns the socket. `stat -c` is GNU `stat`'s syntax. On Docker Desktop, the socket is owned by root, so use `--group-add 0` instead.
@@ -92,8 +92,8 @@ docker run \
   docker run \
     --volume "$sock":/var/run/docker.sock \
     --group-add "$(stat -c %g "$sock")" \
-    --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.0 \
-    --module github.com/frantjc/sindri/modules/steamapps@v0.2.0 --debug
+    --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.1 \
+    --module github.com/frantjc/sindri/modules/steamapps@v0.2.1 --debug
   ```
 
 - Access to the Docker socket is root access to the host. To use an engine that you run yourself instead, leave out the socket and set `DAGGER_ENGINE` to any value that `dagger help engine` lists, such as `--env DAGGER_ENGINE=tcp://<host>:<port>`.
@@ -104,8 +104,8 @@ Give `--module` another [module](modules.md), such as wolfi:
 docker run \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --group-add "$(stat -c %g /var/run/docker.sock)" \
-  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.0 \
-  --module github.com/frantjc/sindri/modules/wolfi@v0.2.0 --debug
+  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.1 \
+  --module github.com/frantjc/sindri/modules/wolfi@v0.2.1 --debug
 ```
 
 Or mount your own module and give `--module` its path:
@@ -115,7 +115,7 @@ docker run \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --group-add "$(stat -c %g /var/run/docker.sock)" \
   --volume "$(pwd)":/home/sindri/module \
-  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.0 \
+  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.1 \
   --module ./module --debug
 ```
 
@@ -126,8 +126,8 @@ docker run \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --group-add "$(stat -c %g /var/run/docker.sock)" \
   --volume sindri:/home/sindri/.cache/sindri \
-  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.0 \
-  --module github.com/frantjc/sindri/modules/steamapps@v0.2.0 --debug
+  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.1 \
+  --module github.com/frantjc/sindri/modules/steamapps@v0.2.1 --debug
 ```
 
 Give Sindri another [backend](backends.md) with `--backend`, and its credentials as environment variables or mounted files. For example, in ghcr.io with a GitHub token, or in an S3 bucket with credentials from `~/.aws`:
@@ -137,8 +137,8 @@ docker run \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --group-add "$(stat -c %g /var/run/docker.sock)" \
   --env GITHUB_TOKEN \
-  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.0 \
-  --module github.com/frantjc/sindri/modules/steamapps@v0.2.0 --debug \
+  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.1 \
+  --module github.com/frantjc/sindri/modules/steamapps@v0.2.1 --debug \
   --backend registry://ghcr.io/<owner>/<repository>
 ```
 
@@ -147,7 +147,7 @@ docker run \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --group-add "$(stat -c %g /var/run/docker.sock)" \
   --volume ~/.aws:/home/sindri/.aws \
-  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.0 \
-  --module github.com/frantjc/sindri/modules/steamapps@v0.2.0 --debug \
+  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:0.2.1 \
+  --module github.com/frantjc/sindri/modules/steamapps@v0.2.1 --debug \
   --backend 's3://<bucket>?use_signed_urls=true'
 ```

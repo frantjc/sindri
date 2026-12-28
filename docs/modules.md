@@ -10,14 +10,14 @@ image(name: String!, reference: String!): Container!
 
 First, choose how to run Sindri from [running](running.md): with `dagger`, `kubectl` or `docker`. The examples below run `sindri` itself; running shows where its flags go for each.
 
-Give Sindri a module with `--module`, a local path or a Git reference. The in-tree modules below are in this repository, so give one as a Git reference pinned to a release, such as `github.com/frantjc/sindri/modules/wolfi@v0.2.0`, or as its path in a clone.
+Give Sindri a module with `--module`, a local path or a Git reference. The in-tree modules below are in this repository, so give one as a Git reference pinned to a release, such as `github.com/frantjc/sindri/modules/wolfi@v0.2.1`, or as its path in a clone.
 
 ## steamapps
 
 [modules/steamapps](../modules/steamapps) builds dedicated servers for Steam games. `name` is the game and `reference` is its branch on Steam, with `latest` meaning `public`:
 
 ```sh
-sindri --module github.com/frantjc/sindri/modules/steamapps@v0.2.0
+sindri --module github.com/frantjc/sindri/modules/steamapps@v0.2.1
 ```
 
 ```sh
@@ -32,7 +32,7 @@ Supported games: `abioticfactor`, `astroneer`, `corekeeper`, `enshrouded`, `palw
 [modules/wolfi](../modules/wolfi) builds [Wolfi](https://wolfi.dev) containers with packages installed. `name` is a `/`-separated list of Wolfi packages and `reference` is ignored:
 
 ```sh
-sindri --module github.com/frantjc/sindri/modules/wolfi@v0.2.0
+sindri --module github.com/frantjc/sindri/modules/wolfi@v0.2.1
 ```
 
 ```sh
@@ -45,7 +45,7 @@ docker pull localhost:5000/curl/jq/git
 [modules/git](../modules/git) builds the Dockerfile in a directory of a Git repository. `name` is `<host>/<owner>/<repo>[/<path>]` and `reference` is a branch, tag or commit, with `latest` meaning the repository's `HEAD`:
 
 ```sh
-sindri --module github.com/frantjc/sindri/modules/git@v0.2.0
+sindri --module github.com/frantjc/sindri/modules/git@v0.2.1
 ```
 
 ```sh

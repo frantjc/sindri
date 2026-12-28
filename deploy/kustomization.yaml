@@ -14,4 +14,4 @@ images:
   # The latest release, which `dagger generate` pins, along with the module
   # that the Deployment serves.
   - name: ghcr.io/frantjc/sindri
-    newTag: 0.2.0
+    newTag: 0.2.1

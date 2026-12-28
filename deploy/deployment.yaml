@@ -9,11 +9,11 @@ spec:
       serviceAccountName: sindri
       containers:
         - name: sindri
-          image: ghcr.io/frantjc/sindri:0.2.0
+          image: ghcr.io/frantjc/sindri:0.2.1
           args:
             # The Sindri module to build images with. Patch it to serve
             # another, such as one of your own.
-            - --module=github.com/frantjc/sindri/modules/steamapps@v0.2.0
+            - --module=github.com/frantjc/sindri/modules/steamapps@v0.2.1
             - --debug
           env:
             - name: POD_NAMESPACE
