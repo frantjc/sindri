@@ -4,6 +4,10 @@ let group: String! = "sindri"
 let user: String! = group
 let owner: String! = user + ":" + group
 let home: String! = "/home/" + user
+"""
+Where the image includes its module, which SINDRI_MODULE points --module at.
+"""
+let modulePath: String! = home + "/.local/share/sindri/module"
 
 let registry: String! = "ghcr.io"
 
@@ -83,8 +87,9 @@ type SindriDev {
       .withFile(home + "/.local/bin/kubectl", tool(ws, "kubectl"), owner: owner, permissions: 448)
       .withExec(["chown", "-R", owner, home])
       .withUser(user)
-      .withWorkdir(home + "/.config/sindri/module")
-      .withDirectory(".", ws.directory("/modules/" + module, exclude: ["*_test.go"]), owner: owner)
+      .withWorkdir(home)
+      .withEnvVariable("SINDRI_MODULE", modulePath)
+      .withDirectory(modulePath, ws.directory("/modules/" + module, exclude: ["*_test.go"]), owner: owner)
       .withEntrypoint(["sindri"])
   }
 

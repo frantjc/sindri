@@ -136,7 +136,12 @@ func NewSindri(version string) *cobra.Command {
 	slogConfig.AddFlags(cmd.Flags())
 
 	cmd.Flags().StringVar(&address, "addr", ":5000", "Address to listen on")
-	cmd.Flags().StringVar(&module, "module", ".", "Sindri module to build images with, a local path or Git reference")
+	defaultModule := "."
+	if m := os.Getenv("SINDRI_MODULE"); m != "" {
+		defaultModule = m
+	}
+
+	cmd.Flags().StringVar(&module, "module", defaultModule, "Sindri module to build images with, a local path or Git reference (env SINDRI_MODULE)")
 	cmd.Flags().StringVar(&storage, "backend", fmt.Sprintf("file://%s", cache), "Storage backend URL")
 
 	cmd.Flags().StringVar(&certFile, "tls-crt", "", "TLS certificate file")

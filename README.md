@@ -84,8 +84,10 @@ Run Sindri from the directory of your module, a Dagger module named "sindri" wit
 docker run \
   --volume /var/run/docker.sock:/var/run/docker.sock \
   --group-add "$(stat -c %g /var/run/docker.sock)" \
-  --volume `pwd`:/home/sindri/.config/sindri/module --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug
+  --volume `pwd`:/home/sindri/.local/share/sindri/module --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug
 ```
+
+Each image includes its module at `/home/sindri/.local/share/sindri/module`, which `SINDRI_MODULE` points `--module` at, so mounting yours there replaces it. To use a module elsewhere, such as a Git reference, pass `--module` or set `SINDRI_MODULE`.
 
 Then start pulling container images built by your module from Sindri:
 
