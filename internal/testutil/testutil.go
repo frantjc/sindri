@@ -200,6 +200,17 @@ func Start(t testing.TB, module string, opts ...StartOpt) *Instance {
 	return i
 }
 
+// Container returns the test binary's Dagger session and Sindri's image for
+// the module in modules/<module>, as SindriDev.container builds it.
+func Container(t testing.TB, module string) (*core.Query, *core.Container) {
+	t.Helper()
+
+	s, err := connect()
+	require.NoError(t, err)
+
+	return s.dag, s.sindriDev.Container(s.workspace, sindridev.SindriDevContainerOpts{Module: module})
+}
+
 // selfSignedCert returns a PEM-encoded self-signed certificate for the
 // hostname, its PEM-encoded private key and a pool that trusts it.
 func selfSignedCert(hostname string) ([]byte, []byte, *x509.CertPool, error) {

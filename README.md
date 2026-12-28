@@ -17,12 +17,23 @@ Sindri uses [Dagger](https://dagger.io/) to build images on-demand. It can store
 
 Any Dagger module "sindri" that exposes a function "image" which takes two strings as arguments ["name" for the `<name>` and "reference" for the `<reference>`](https://github.com/opencontainers/distribution-spec/blob/main/spec.md#pulling-manifests) and returns a Dagger container is supported--just run `sindri` from the module's directory, or point `--module` at it, which takes a local path or a Git reference. See the [modules](modules/) for some cool use-cases. Following is a list of example uses of Sindri's in-tree modules, plus instructions on how to use your own.
 
+#### engine
+
+Sindri needs a Dagger engine. Its image includes the `docker` CLI, so given the host's Docker socket, Dagger starts an engine as a sibling container, `dagger-engine-v<version>`, the same way that the `dagger` CLI does on the host. That's why each example below mounts `/var/run/docker.sock` and adds its group, as the image runs as a non-root user.
+
+- `stat -c` is GNU `stat`'s syntax. On Docker Desktop, the socket is owned by root, so use `--group-add 0` instead.
+- The engine keeps running after Sindri stops, which keeps its cache for the next run. Remove it with `docker rm -f dagger-engine-v<version>`.
+- Access to the Docker socket is root access to the host. To use an engine that you run yourself instead, leave out the socket and set `DAGGER_ENGINE` on the container to any value that `dagger help engine` lists, e.g. `--env DAGGER_ENGINE=tcp://<host>:<port>`, or `kube-pod://<pod>` for an engine in Kubernetes.
+
 #### steamapps
 
 Run Sindri with the [steamapps](modules/steamapps) module for building containers for Steamapp dedicated servers:
 
 ```sh
-docker run --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug
+docker run \
+  --volume /var/run/docker.sock:/var/run/docker.sock \
+  --group-add "$(stat -c %g /var/run/docker.sock)" \
+  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug
 ```
 
 Then start pulling container images from Sindri:
@@ -36,7 +47,10 @@ docker pull localhost:5000/corekeeper
 Run Sindri with the [wolfi](modules/wolfi) module for building Wolfi containers with pre-installed packages:
 
 ```sh
-docker run --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:wolfi --debug
+docker run \
+  --volume /var/run/docker.sock:/var/run/docker.sock \
+  --group-add "$(stat -c %g /var/run/docker.sock)" \
+  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:wolfi --debug
 ```
 
 Then start pulling container images from Sindri:
@@ -50,7 +64,10 @@ docker pull localhost:5000/go-1.25
 Run Sindri with the [git](modules/git) module for building containers from Git repositories' Dockerfiles:
 
 ```sh
-docker run --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:git --debug
+docker run \
+  --volume /var/run/docker.sock:/var/run/docker.sock \
+  --group-add "$(stat -c %g /var/run/docker.sock)" \
+  --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri:git --debug
 ```
 
 Then start pulling container images from Sindri:
@@ -64,7 +81,10 @@ docker pull localhost:5000/github.com/frantjc/sindri/testdata
 Run Sindri from the directory of your module, a Dagger module named "sindri" with a function `image(name: String!, reference: String!): Container!`:
 
 ```sh
-docker run --volume `pwd`:/home/sindri/.config/sindri/module --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug
+docker run \
+  --volume /var/run/docker.sock:/var/run/docker.sock \
+  --group-add "$(stat -c %g /var/run/docker.sock)" \
+  --volume `pwd`:/home/sindri/.config/sindri/module --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug
 ```
 
 Then start pulling container images built by your module from Sindri:
@@ -84,13 +104,19 @@ Sindri supports multiple storage backends for cacheing and serving container ima
 Run Sindri using an s3 bucket as its storage backend:
 
 ```sh
-docker run --volume ~/.aws:/home/sindri/.aws --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug --backend s3://<bucket>?use_signed_urls=true
+docker run \
+  --volume /var/run/docker.sock:/var/run/docker.sock \
+  --group-add "$(stat -c %g /var/run/docker.sock)" \
+  --volume ~/.aws:/home/sindri/.aws --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug --backend s3://<bucket>?use_signed_urls=true
 ```
 
 Run Sindri using a local directory as its storage backend:
 
 ```sh
-docker run --volume /tmp:/tmp --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug --backend file:///tmp
+docker run \
+  --volume /var/run/docker.sock:/var/run/docker.sock \
+  --group-add "$(stat -c %g /var/run/docker.sock)" \
+  --volume /tmp:/tmp --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug --backend file:///tmp
 ```
 
 The same pattern follows for any other `gocloud.dev/blob` drivers.
@@ -100,7 +126,10 @@ The same pattern follows for any other `gocloud.dev/blob` drivers.
 Run Sindri using [ghcr.io](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) as its storage backend:
 
 ```sh
-docker run --env GITHUB_TOKEN=ghp_xxx --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug --backend registry://ghcr.io/<org>/<repo>
+docker run \
+  --volume /var/run/docker.sock:/var/run/docker.sock \
+  --group-add "$(stat -c %g /var/run/docker.sock)" \
+  --env GITHUB_TOKEN=ghp_xxx --publish 5000:5000 --detach --rm ghcr.io/frantjc/sindri --debug --backend registry://ghcr.io/<org>/<repo>
 ```
 
 > ghcr.io creates new container packages as private which must be manually changed to public as of writing. This will cause the first pull of any `<name>` from Sindri using ghcr.io as its storage backend to fail.

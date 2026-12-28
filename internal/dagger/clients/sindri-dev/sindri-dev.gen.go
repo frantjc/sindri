@@ -98,8 +98,9 @@ type SindriDevContainerOpts struct {
 }
 
 // The sindri binary in a minimal container with the dagger CLI, which it
-// connects to an engine with, kubectl, which the CLI connects to engines in
-// Kubernetes with, and the module, which it serves.
+// connects to an engine with, docker, which the CLI starts an engine with
+// given the host's Docker socket, kubectl, which the CLI connects to engines
+// in Kubernetes with, and the module, which it serves.
 func (r *SindriDev) Container(ws *Workspace, opts ...SindriDevContainerOpts) *Container { // sindri-dev (../../:0:0)
 	assertNotNil("ws", ws)
 	q := r.query.Select("container")

@@ -38,17 +38,26 @@ type SindriDev {
   A tool from mise.toml, as mise installs it, so that the image has the same
   version as the host.
   """
-  let tool(ws: Workspace!, name: String!): File! {
+  let tool(
+    ws: Workspace!,
+    name: String!,
+    """
+    The tool's executable, if it isn't named after the tool.
+    """
+    bin: String! = "",
+  ): File! {
+    let exe = if (bin == "") name else bin
     mise(ws)
       .container(tools: [name])
-      .withExec(["sh", "-c", `cp "$(mise which ${name})" /tmp/${name}`])
-      .file("/tmp/" + name)
+      .withExec(["sh", "-c", `cp "$(mise which ${exe})" /tmp/${exe}`])
+      .file("/tmp/" + exe)
   }
 
   """
   The sindri binary in a minimal container with the dagger CLI, which it
-  connects to an engine with, kubectl, which the CLI connects to engines in
-  Kubernetes with, and the module, which it serves.
+  connects to an engine with, docker, which the CLI starts an engine with
+  given the host's Docker socket, kubectl, which the CLI connects to engines
+  in Kubernetes with, and the module, which it serves.
   """
   container(
     ws: Workspace!,
@@ -70,6 +79,7 @@ type SindriDev {
       .withFile(home + "/.local/bin/sindri", binary(ws, version: version), expand: true, owner: owner, permissions: 448)
       .withEnvVariable("_EXPERIMENTAL_DAGGER_CLI_BIN", home + "/.local/bin/dagger")
       .withFile(home + "/.local/bin/dagger", tool(ws, "dagger"), owner: owner, permissions: 448)
+      .withFile(home + "/.local/bin/docker", tool(ws, "docker-cli", bin: "docker"), owner: owner, permissions: 448)
       .withFile(home + "/.local/bin/kubectl", tool(ws, "kubectl"), owner: owner, permissions: 448)
       .withExec(["chown", "-R", owner, home])
       .withUser(user)
