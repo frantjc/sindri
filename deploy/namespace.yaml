@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sindri
+  labels:
+    # The Dagger engine pod that Sindri starts runs privileged.
+    pod-security.kubernetes.io/enforce: privileged

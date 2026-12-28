@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sindri
+---
+# The permissions that the dagger CLI checks for before it starts an engine
+# Pod with image+kubectl://.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dagger-client
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps", "secrets"]
+    verbs: ["get", "list", "create", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sindri-dagger-client
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dagger-client
+subjects:
+  - kind: ServiceAccount
+    name: sindri

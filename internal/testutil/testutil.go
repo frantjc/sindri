@@ -170,7 +170,7 @@ func Start(t testing.TB, module string, opts ...StartOpt) *Instance {
 	var (
 		i          = &Instance{Dag: s.dag}
 		serviceOpt = sindridev.SindriDevServiceOpts{
-			Module: module,
+			Source: s.workspace.Directory("/modules/" + module),
 			// A cache volume of the test's own, so that it stores the images
 			// that it pulls itself and not only finds those that another
 			// test stored.
@@ -200,15 +200,15 @@ func Start(t testing.TB, module string, opts ...StartOpt) *Instance {
 	return i
 }
 
-// Container returns the test binary's Dagger session and Sindri's image for
-// the module in modules/<module>, as SindriDev.container builds it.
-func Container(t testing.TB, module string) (*core.Query, *core.Container) {
+// Container returns the test binary's Dagger session and Sindri's image, as
+// SindriDev.container builds it.
+func Container(t testing.TB) (*core.Query, *core.Container) {
 	t.Helper()
 
 	s, err := connect()
 	require.NoError(t, err)
 
-	return s.dag, s.sindriDev.Container(s.workspace, sindridev.SindriDevContainerOpts{Module: module})
+	return s.dag, s.sindriDev.Container(s.workspace)
 }
 
 // selfSignedCert returns a PEM-encoded self-signed certificate for the

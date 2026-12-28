@@ -18,8 +18,8 @@ func TestModuleGitPull(t *testing.T) {
 		name string
 		path string
 	}{
-		{"std", "github.com/frantjc/sindri/testdata/git/std"},
-		{"nonstd", "github.com/frantjc/sindri/testdata/git/nonstd"},
+		{"Dockerfile", "github.com/frantjc/sindri/modules/git/testdata/dockerfile"},
+		{"Containerfile", "github.com/frantjc/sindri/modules/git/testdata/containerfile"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

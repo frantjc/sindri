@@ -5,17 +5,11 @@ let user: String! = group
 let owner: String! = user + ":" + group
 let home: String! = "/home/" + user
 """
-Where the image includes its module, which SINDRI_MODULE points --module at.
+Where service puts the local module that it serves.
 """
 let modulePath: String! = home + "/.local/share/sindri/module"
 
 let registry: String! = "ghcr.io"
-
-"""
-The Sindri modules in modules/ that images are published for. The first is
-the default.
-"""
-let modules: [String!]! = ["steamapps", "wolfi", "git"]
 
 """
 Development tasks for sindri: testing, building and releasing.
@@ -60,21 +54,13 @@ type SindriDev {
   """
   The sindri binary in a minimal container with the dagger CLI, which it
   connects to an engine with, docker, which the CLI starts an engine with
-  given the host's Docker socket, kubectl, which the CLI connects to engines
-  in Kubernetes with, and the module, which it serves.
+  given the host's Docker socket, and kubectl, which the CLI connects to
+  engines in Kubernetes with. It has no module: give it one with --module.
   """
   container(
     ws: Workspace!,
     version: String! = "v0.0.0-unknown",
-    """
-    The Sindri module in modules/ to build images with.
-    """
-    module: String! = "steamapps",
   ): Container! {
-    if (!modules.contains(module)) {
-      raise `unknown module "${module}", try one of: ${modules.join(", ")}`
-    }
-
     wolfi
       .container
       .withExec(["addgroup", "-S", "-g", gid, group])
@@ -88,32 +74,80 @@ type SindriDev {
       .withExec(["chown", "-R", owner, home])
       .withUser(user)
       .withWorkdir(home)
-      .withEnvVariable("SINDRI_MODULE", modulePath)
-      .withDirectory(modulePath, ws.directory("/modules/" + module, exclude: ["*_test.go"]), owner: owner)
       .withEntrypoint(["sindri"])
   }
 
   """
-  Builds the container for each module.
+  Builds the container.
   """
   build(ws: Workspace!): Void @check {
-    modules.each { module =>
-      container(ws, module: module).sync
-    }
+    container(ws).sync
     null
   }
 
   """
+  Pins the refs to Sindri in the docs to its latest release, as docs.sh
+  describes, and writes `sindri --help`, as the image runs it, between the
+  "<!-- sindri --help -->" and "<!-- /sindri --help -->" markers in
+  docs/README.md.
+  """
+  docs(ws: Workspace!): Changeset! @generate {
+    let path = "docs/README.md"
+    let start = "<!-- sindri --help -->"
+    let end = "<!-- /sindri --help -->"
+    let files = ["README.md", "docs/*.md", "deploy/*.yaml"]
+
+    # The latest release, as the workspace lockfile pins it, so that it's the
+    # same wherever this runs, with or without the repository's tags.
+    let tag = git("https://github.com/frantjc/sindri").latest.ref.trimPrefix("refs/tags/")
+    let version = SemVer(tag).withBuild(null).string
+
+    let src = ws.directory("/", include: files)
+    let pinned = wolfi
+      .container
+      .withFile("/usr/local/bin/docs.sh", ws.file("/.dagger/docs.sh"), permissions: 493)
+      .withEnvVariable("VERSION", version)
+      .withEnvVariable("TAG", tag)
+      .withWorkdir("/src")
+      .withDirectory(".", src)
+      .withExec(["sh", "-c", "docs.sh README.md docs/*.md deploy/*.yaml"])
+      .directory(".")
+    let doc = pinned.file(path).contents
+
+    let head = doc.split(start, limit: 2)
+    if (head.length != 2) {
+      raise `${path} has no "${start}" marker`
+    }
+    let tail = head[1].split(end, limit: 2)
+    if (tail.length != 2) {
+      raise `${path} has no "${end}" marker after "${start}"`
+    }
+
+    let help = container(ws).withExec(["sindri", "--help"]).stdout
+
+    pinned
+      .withNewFile(path, head[0]! + start + "\n\n```\n" + help + "```\n\n" + end + tail[1]!)
+      .changes(src)
+  }
+
+  """
   Runs sindri on port 5000, building images with the module and storing them
-  in the cache volume, over TLS if given a certificate and its key.
+  in the backend, else the cache volume, over TLS if given a certificate and
+  its key.
   """
   @up
   service(
     ws: Workspace!,
     """
-    The Sindri module in modules/ to build images with.
+    The Sindri module to build images with, as a Git reference, which is
+    passed to sindri's --module as is. Not with source.
     """
-    module: String! = "steamapps",
+    module: String,
+    """
+    A local Sindri module to build images with, which is copied into the
+    container. Not with module. Without either, modules/wolfi.
+    """
+    source: Directory,
     """
     The PEM-encoded TLS certificate to serve with, along with tlsKey.
     """
@@ -123,15 +157,34 @@ type SindriDev {
     """
     tlsKey: Secret,
     """
-    The name of the cache volume that images are stored in.
+    The name of the cache volume that images are stored in, unless given a
+    backend.
     """
     cache: String! = "sindri",
+    """
+    The backend URL to store images in, instead of the cache volume.
+    """
+    backend: String,
   ): Service! {
-    let cachePath = home + "/.cache/sindri"
-    let args = ["--backend", "file://" + cachePath + "?no_tmp_dir=1", "--debug"]
-    let ctr = container(ws, module: module)
-      .withMountedCache(cachePath, cacheVolume(cache), owner: owner)
-      .withExposedPort(5000)
+    let ctr = container(ws).withExposedPort(5000)
+    let args = ["--debug"]
+
+    if (module != null and source != null) {
+      raise "module and source can't be given together"
+    } else if (module != null) {
+      args += ["--module", module!]
+    } else {
+      ctr = ctr.withDirectory(modulePath, source ?? ws.directory("/modules/wolfi"), exclude: ["*_test.go"], owner: owner)
+      args += ["--module", modulePath]
+    }
+
+    if (backend != null) {
+      args += ["--backend", backend!]
+    } else {
+      let cachePath = home + "/.cache/sindri"
+      ctr = ctr.withMountedCache(cachePath, cacheVolume(cache), owner: owner)
+      args += ["--backend", "file://" + cachePath + "?no_tmp_dir=1"]
+    }
 
     if (tlsCrt != null and tlsKey != null) {
       let crt = home + "/.config/sindri/tls.crt"
@@ -152,28 +205,60 @@ type SindriDev {
   }
 
   """
-  Publishes the container of each module for the latest tag to ghcr.io,
-  tagged with the version without its leading "v" (and without build
-  metadata, which image tags can't contain) and the module. A prerelease is
-  tagged only with its version; any other release also with its major.minor,
-  its major and the module alone. The default module's container is also
-  tagged without the module. Returns the published references.
+  Publishes the container for the latest tag to ghcr.io, tagged with the
+  version without its leading "v" (and without build metadata, which image
+  tags can't contain). A prerelease is tagged only with its version; any
+  other release also with its major.minor, its major and latest.
+
+  Also publishes the GitHub release for the tag, with a binary for each of
+  Linux and macOS on amd64 and arm64 as assets. A release is made latest once
+  its assets and containers are published; a prerelease is published as one
+  from the start.
+
+  Returns a report of the published images and release assets.
   """
   @cache(policy: FunctionCachePolicy.NEVER)
   release(
     ws: Workspace!,
     githubToken: Secret!,
     githubRepo: String! = "",
-  ): [String!]! {
+  ): Report! {
     let parts = githubRepo.split("/", limit: 2)
     if (parts.length != 2) {
       raise `expected org/repo format, got "${githubRepo}"`
     }
+    let repo = parts[1]!
 
     let src = ws.directory("/", gitignore: true)
     let tag = src.asGit.latest.ref.trimPrefix("refs/tags/")
 
     let v = SemVer(tag)
+
+    let assets = [] :: [File!]!
+    ["linux", "darwin"].each { goos =>
+      ["amd64", "arm64"].each { goarch =>
+        let bin = binary(ws, version: tag, goarch: goarch, goos: goos)
+        if (goos == "linux") {
+          bin = upx.pack(bin)
+        }
+
+        assets += [
+          archive
+            .tar(
+              src
+                .filter(include: ["README.md", "LICENSE"])
+                .withFile(repo, bin),
+              gzip: true,
+            )
+            .withName(`${repo}-${tag}-${goos}-${goarch}.tar.gz`),
+        ]
+      }
+    }
+
+    let ghRelease = gh(githubToken).release(githubRepo, tag)
+    ghRelease.create(draft: !v.isPrerelease, prerelease: v.isPrerelease, generateNotes: true)
+    ghRelease.upload(assets, clobber: true)
+
     # Image tags can't contain build metadata.
     let version = v.withBuild(null).string
     let tags = if (v.isPrerelease) {
@@ -182,18 +267,14 @@ type SindriDev {
       [version, `${v.major}.${v.minor}`, `${v.major}`, "latest"]
     }
 
-    modules.flatMap { module =>
-      let image = container(ws, version: tag, module: module)
-        .withRegistryAuth(registry, "x-access-token", githubToken)
+    let image = container(ws, version: tag)
+      .withRegistryAuth(registry, "x-access-token", githubToken)
+    let refs = tags.map { t => image.publish(`${registry}/${githubRepo}:${t}`) }
 
-      let moduleTags = tags.map { t => if (t == "latest") module else `${t}-${module}` }
-      if (module == modules[0]) {
-        moduleTags += tags
-      }
-
-      moduleTags.map { t =>
-        image.publish(`${registry}/${githubRepo}:${t}`)
-      }
+    if (!v.isPrerelease) {
+      ghRelease.edit(latest: true)
     }
+
+    Report(refs, githubRepo, tag, ghRelease.assets.{{name, digest, url}}.map { a => ReleaseAsset(a.name, a.digest, a.url) })
   }
 }

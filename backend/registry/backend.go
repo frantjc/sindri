@@ -72,6 +72,7 @@ func init() {
 			}, nil
 		}),
 		Scheme,
+		"oci",
 	)
 }
 

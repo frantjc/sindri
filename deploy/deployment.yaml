@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sindri
+spec:
+  replicas: 1
+  template:
+    spec:
+      serviceAccountName: sindri
+      containers:
+        - name: sindri
+          image: ghcr.io/frantjc/sindri:0.2.0
+          args:
+            # The Sindri module to build images with. Patch it to serve
+            # another, such as one of your own.
+            - --module=github.com/frantjc/sindri/modules/steamapps@v0.2.0
+            - --debug
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            # The dagger CLI starts an engine Pod, of its own version, in this
+            # namespace with kubectl, using the Pod's service account.
+            - name: DAGGER_ENGINE
+              value: image+kubectl://?namespace=$(POD_NAMESPACE)
+          ports:
+            - name: registry
+              containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /v2/
+              port: registry
+          volumeMounts:
+            - name: cache
+              mountPath: /home/sindri/.cache/sindri
+      volumes:
+        - name: cache
+          emptyDir: {}

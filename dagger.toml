@@ -28,7 +28,7 @@ module = "dang-sdk"
 [sdks.dang.scopes.".dagger"]
 is-module = true
 name = "sindri-dev"
-clients = ["github.com/frantjc/daggerverse/go@d0e7ae08145284206d0a929c52171512abd17ca8", "github.com/frantjc/daggerverse/mise@d0e7ae08145284206d0a929c52171512abd17ca8", "dagger.io/linux/wolfi@fdec349f9aad840f2853bc2e6534f2555788da04"]
+clients = ["github.com/frantjc/daggerverse/go@d0e7ae08145284206d0a929c52171512abd17ca8", "github.com/frantjc/daggerverse/mise@d0e7ae08145284206d0a929c52171512abd17ca8", "dagger.io/linux/wolfi@fdec349f9aad840f2853bc2e6534f2555788da04", "github.com/frantjc/daggerverse/archive@d0e7ae08145284206d0a929c52171512abd17ca8", "github.com/frantjc/daggerverse/gh@d0e7ae08145284206d0a929c52171512abd17ca8", "github.com/frantjc/daggerverse/upx@d0e7ae08145284206d0a929c52171512abd17ca8"]
 
 [modules.go-sdk]
 source = "dagger.io/sdk/go"

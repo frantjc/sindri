@@ -5,9 +5,9 @@ The name parameter should be formatted "<host>/<owner>/<repo>[/<path>]", and
 the reference parameter specifies the Git reference to use, with "latest"
 defaulting to HEAD.
 
-For example, `docker pull localhost:5000/github.com/frantjc/sindri/testdata/git/std:main`
-will build the Dockerfile in the testdata/git/std subdirectory of the main
-branch of this repository.
+For example, `docker pull localhost:5000/github.com/frantjc/sindri/modules/git/testdata/dockerfile`
+will build the Dockerfile in the modules/git/testdata/dockerfile subdirectory
+of this repository's default branch.
 
 A .sindri.json, .sindri.yaml or .sindri.yml in the directory may set
 `dockerfile` to build a Dockerfile other than the default.
@@ -20,7 +20,7 @@ type Sindri {
   image(name: String!, reference: String!): Container! {
     let parts = name.split("/")
     if (parts.length < 3) {
-      raise "invalid name, must be of the format: <host>/<owner>/<repo>[/<path>], e.g. github.com/frantjc/sindri/testdata/git/std"
+      raise "invalid name, must be of the format: <host>/<owner>/<repo>[/<path>], e.g. github.com/frantjc/sindri/modules/git/testdata/dockerfile"
     }
 
     let repo = git("https://" + parts.takeFirst(3).join("/"))

@@ -17,7 +17,7 @@ import (
 func TestImageDocker(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	dag, ctr := testutil.Container(t, "steamapps")
+	dag, ctr := testutil.Container(t)
 	sock := "/var/run/docker.sock"
 
 	// Given "dockerd", the image's entrypoint adds no --host, so the daemon

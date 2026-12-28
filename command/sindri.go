@@ -131,18 +131,15 @@ func NewSindri(version string) *cobra.Command {
 
 	cmd.Flags().BoolP("help", "h", false, "Help for "+cmd.Name())
 	cmd.Flags().Bool("version", false, "Version for "+cmd.Name())
-	cmd.SetVersionTemplate("{{ .Name }}{{ .Version }}")
+	cmd.SetVersionTemplate("{{ .Version }}")
 
 	slogConfig.AddFlags(cmd.Flags())
 
 	cmd.Flags().StringVar(&address, "addr", ":5000", "Address to listen on")
-	defaultModule := "."
-	if m := os.Getenv("SINDRI_MODULE"); m != "" {
-		defaultModule = m
-	}
-
-	cmd.Flags().StringVar(&module, "module", defaultModule, "Sindri module to build images with, a local path or Git reference (env SINDRI_MODULE)")
-	cmd.Flags().StringVar(&storage, "backend", fmt.Sprintf("file://%s", cache), "Storage backend URL")
+	cmd.Flags().StringVar(&module, "module", ".", "Sindri module to build images with, a local path or Git reference")
+	// no_tmp_dir writes blobs next to where they go rather than in os.TempDir,
+	// from which they couldn't be renamed onto a volume mounted at cache.
+	cmd.Flags().StringVar(&storage, "backend", fmt.Sprintf("file://%s?no_tmp_dir=1", cache), "Storage backend URL")
 
 	cmd.Flags().StringVar(&certFile, "tls-crt", "", "TLS certificate file")
 	_ = cmd.MarkFlagFilename("tls-crt", "crt", "pem", "cer")
