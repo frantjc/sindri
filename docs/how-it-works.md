@@ -19,7 +19,7 @@ Sindri connects to a Dagger engine when it starts and serves its module in that 
 | Running with | Engine |
 | --- | --- |
 | [`dagger`](running.md#dagger) | The engine that runs Sindri, which Sindri connects to from inside it (Dagger-in-Dagger). |
-| [`kubectl`](running.md#kubectl) | A Pod that the image's `kubectl` starts in Sindri's namespace, with `DAGGER_ENGINE=image+kubectl://`. |
+| [`kubectl`](running.md#kubectl) | A Pod that the image's `kubectl` starts in Sindri's Namespace, with `DAGGER_ENGINE=image+kubectl://`. |
 | [`docker`](running.md#docker) | A container that the image's `docker` CLI starts next to Sindri, through the host's Docker socket. |
 
 With `kubectl` and `docker`, the engine is the same version as the Dagger CLI in the image. One of that version that's already running is reused, along with its cache, and outlives Sindri.

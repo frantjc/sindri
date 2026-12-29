@@ -13,7 +13,7 @@ spec:
           args:
             # The Sindri module to build images with. Patch it to serve
             # another, such as one of your own.
-            - --module=github.com/frantjc/sindri/modules/steamapps@v0.2.1
+            - --module=github.com/frantjc/sindri/modules/wolfi@v0.2.1
             - --debug
           env:
             - name: POD_NAMESPACE
