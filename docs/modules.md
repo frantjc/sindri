@@ -14,7 +14,7 @@ Give Sindri a module with `--module`, a local path or a Git reference. The in-tr
 
 ## steamapps
 
-[modules/steamapps](../modules/steamapps) builds dedicated servers for Steam games. `name` is the game and `reference` is its branch on Steam, with `latest` meaning `public`:
+[modules/steamapps](https://github.com/frantjc/sindri/tree/main/modules/steamapps) builds dedicated servers for Steam games. `name` is the game and `reference` is its branch on Steam, with `latest` meaning `public`:
 
 ```sh
 sindri --module github.com/frantjc/sindri/modules/steamapps@v0.2.1
@@ -29,7 +29,7 @@ Supported games: `abioticfactor`, `astroneer`, `corekeeper`, `enshrouded`, `palw
 
 ## wolfi
 
-[modules/wolfi](../modules/wolfi) builds [Wolfi](https://wolfi.dev) containers with packages installed. `name` is a `/`-separated list of Wolfi packages and `reference` is ignored:
+[modules/wolfi](https://github.com/frantjc/sindri/tree/main/modules/wolfi) builds [Wolfi](https://wolfi.dev) containers with packages installed. `name` is a `/`-separated list of Wolfi packages and `reference` is ignored:
 
 ```sh
 sindri --module github.com/frantjc/sindri/modules/wolfi@v0.2.1
@@ -42,7 +42,7 @@ docker pull localhost:5000/curl/jq/git
 
 ## git
 
-[modules/git](../modules/git) builds the Dockerfile in a directory of a Git repository. `name` is `<host>/<owner>/<repo>[/<path>]` and `reference` is a branch, tag or commit, with `latest` meaning the repository's `HEAD`:
+[modules/git](https://github.com/frantjc/sindri/tree/main/modules/git) builds the Dockerfile in a directory of a Git repository. `name` is `<host>/<owner>/<repo>[/<path>]` and `reference` is a branch, tag or commit, with `latest` meaning the repository's `HEAD`:
 
 ```sh
 sindri --module github.com/frantjc/sindri/modules/git@v0.2.1

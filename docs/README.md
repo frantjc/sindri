@@ -1,4 +1,4 @@
-# sindri docs
+# Sindri
 
 Sindri is a read-only container registry that builds images on demand, as they are pulled, with a [Dagger](https://dagger.io/) module, and stores them in a backend so that each is built once.
 
@@ -19,8 +19,7 @@ dagger api call -W github.com/frantjc/sindri@v0.2.1 binary --version v0.2.1 -o .
 With [mise](https://mise.jdx.dev):
 
 ```sh
-mise tool-alias set sindri github:frantjc/sindri
-mise use --global sindri
+mise use --global github:frantjc/sindri
 ```
 
 With Docker, pull Sindri's image, which also has the `dagger`, `docker` and `kubectl` CLIs that it uses to reach an engine. It's tagged with each release's version, its major.minor and its major, such as `1.2.3`, `1.2` and `1`, and `latest`:

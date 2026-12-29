@@ -30,7 +30,7 @@ dagger start SindriDev.service
 
 ## `kubectl`
 
-[deploy](../deploy) is a [kustomization](https://kubectl.docs.kubernetes.io/references/kustomize/) that runs Sindri in the `sindri` namespace:
+[deploy](https://github.com/frantjc/sindri/tree/main/deploy) is a [kustomization](https://kubectl.docs.kubernetes.io/references/kustomize/) that runs Sindri in the `sindri` namespace:
 
 ```sh
 kubectl apply -k 'https://github.com/frantjc/sindri/deploy?ref=v0.2.1'
