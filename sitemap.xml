@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+         <loc>https://frantjc.github.io/sindri/</loc>
+         <lastmod>2026-12-29</lastmod>
+    </url>
+    <url>
+         <loc>https://frantjc.github.io/sindri/backends/</loc>
+         <lastmod>2026-12-29</lastmod>
+    </url>
+    <url>
+         <loc>https://frantjc.github.io/sindri/how-it-works/</loc>
+         <lastmod>2026-12-29</lastmod>
+    </url>
+    <url>
+         <loc>https://frantjc.github.io/sindri/modules/</loc>
+         <lastmod>2026-12-29</lastmod>
+    </url>
+    <url>
+         <loc>https://frantjc.github.io/sindri/running/</loc>
+         <lastmod>2026-12-29</lastmod>
+    </url>
+</urlset>
