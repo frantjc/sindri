@@ -6,7 +6,7 @@ main = true
 source = "dagger.io/sdk/dang"
 
 [modules.go]
-source = "github.com/frantjc/daggerverse/go@d0e7ae08145284206d0a929c52171512abd17ca8"
+source = "github.com/frantjc/daggerverse/go@656c0f9ade9790cf6d1733d516ac88eeae2dc5ba"
 
 [modules.go.settings]
 gitignore = true
@@ -14,13 +14,13 @@ include = ["dagger.toml", "dagger.lock", ".dagger/**", "modules/**", "mise.toml"
 tags = ["dagger"]
 
 [modules.mise]
-source = "github.com/frantjc/daggerverse/mise@d0e7ae08145284206d0a929c52171512abd17ca8"
+source = "github.com/frantjc/daggerverse/mise@656c0f9ade9790cf6d1733d516ac88eeae2dc5ba"
 
 [modules.mise.settings]
 gitignore = true
 
 [modules.trivy]
-source = "github.com/frantjc/daggerverse/trivy@d0e7ae08145284206d0a929c52171512abd17ca8"
+source = "github.com/frantjc/daggerverse/trivy@656c0f9ade9790cf6d1733d516ac88eeae2dc5ba"
 
 [sdks.dang]
 module = "dang-sdk"
@@ -28,7 +28,7 @@ module = "dang-sdk"
 [sdks.dang.scopes.".dagger"]
 is-module = true
 name = "sindri-dev"
-clients = ["github.com/frantjc/daggerverse/go@d0e7ae08145284206d0a929c52171512abd17ca8", "github.com/frantjc/daggerverse/mise@d0e7ae08145284206d0a929c52171512abd17ca8", "dagger.io/linux/wolfi@fdec349f9aad840f2853bc2e6534f2555788da04", "github.com/frantjc/daggerverse/archive@d0e7ae08145284206d0a929c52171512abd17ca8", "github.com/frantjc/daggerverse/gh@d0e7ae08145284206d0a929c52171512abd17ca8", "github.com/frantjc/daggerverse/upx@d0e7ae08145284206d0a929c52171512abd17ca8"]
+clients = ["github.com/frantjc/daggerverse/go@656c0f9ade9790cf6d1733d516ac88eeae2dc5ba", "github.com/frantjc/daggerverse/mise@656c0f9ade9790cf6d1733d516ac88eeae2dc5ba", "dagger.io/linux/wolfi@fdec349f9aad840f2853bc2e6534f2555788da04", "github.com/frantjc/daggerverse/archive@656c0f9ade9790cf6d1733d516ac88eeae2dc5ba", "github.com/frantjc/daggerverse/gh@656c0f9ade9790cf6d1733d516ac88eeae2dc5ba", "github.com/frantjc/daggerverse/upx@656c0f9ade9790cf6d1733d516ac88eeae2dc5ba"]
 
 [modules.go-sdk]
 source = "dagger.io/sdk/go"
